@@ -26,6 +26,7 @@ services:
       JOB_PLATFORM_DB: ${JOB_PLATFORM_DB:-job_platform}
       JOB_CRAWLER_DB: ${JOB_CRAWLER_DB:-job_crawler}
       RECOMMENDATION_DB: ${RECOMMENDATION_DB:-jobbeacon_recommendation}
+      NOTIFICATION_DB: ${NOTIFICATION_DB:-jobbeacon_notification}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -144,6 +145,20 @@ services:
       timeout: 5s
       retries: 30
       start_period: 40s
+    restart: unless-stopped
+    networks:
+      - jobbeacon
+
+  # Local SMTP that captures every email (web UI on MAILPIT_UI_PORT). Notification sends here unless MAIL_HOST is set.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
     restart: unless-stopped
     networks:
       - jobbeacon

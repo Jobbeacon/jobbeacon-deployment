@@ -5,12 +5,12 @@ Docker Compose cho toàn bộ JobBeacon. Cùng một bộ file dùng cho cả m�
 | File | Nội dung |
 |---|---|
 | `docker-compose.yml` | Điểm vào, `include` ba file dưới thành một compose project `jobbeacon` |
-| `compose.infra.yml` | Postgres, RabbitMQ, Redis, Elasticsearch, Neo4j |
-| `compose.apps.yml` | discovery, backend, gateway, crawler, sync, recommendation, frontend |
+| `compose.infra.yml` | Postgres, RabbitMQ, Redis, Elasticsearch, Neo4j, Mailpit (SMTP local) |
+| `compose.apps.yml` | discovery, backend, gateway, crawler, sync, recommendation, notification, frontend |
 | `compose.observability.yml` | Loki, Prometheus, Grafana |
 | `ci/service-ci-cd.example.yml` | Workflow mẫu, chép sang từng repo service |
 
-Mọi cổng chỉ bind `127.0.0.1`, trừ frontend (cấu hình qua `FRONTEND_BIND`). Backend và recommendation tin header `X-User-*` mà gateway gắn vào, nên tuyệt đối không được mở các cổng này ra ngoài.
+Mọi cổng chỉ bind `127.0.0.1`, trừ frontend (cấu hình qua `FRONTEND_BIND`). Backend, recommendation và notification tin header `X-User-*` mà gateway gắn vào, nên tuyệt đối không được mở các cổng này ra ngoài.
 
 ## Chạy local
 

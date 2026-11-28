@@ -1,5 +1,5 @@
 # Entry point for the whole stack, locally and on the VM. Each file can be edited on its own:
-#   compose.infra.yml          Postgres, RabbitMQ, Redis, Elasticsearch, Neo4j (stateful, rarely restarted)
+#   compose.infra.yml          Postgres, RabbitMQ, Redis, Elasticsearch, Neo4j, Mailpit (stateful, rarely restarted)
 #   compose.apps.yml           discovery and the application services (redeployed by CI)
 #   compose.observability.yml  Loki, Prometheus, Grafana
 # They are one Compose project, so depends_on and the jobbeacon network work across files.
