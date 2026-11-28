@@ -24,6 +24,7 @@ services:
       JOB_PLATFORM_DB: ${JOB_PLATFORM_DB:-job_platform}
       JOB_CRAWLER_DB: ${JOB_CRAWLER_DB:-job_crawler}
       RECOMMENDATION_DB: ${RECOMMENDATION_DB:-jobbeacon_recommendation}
+      NOTIFICATION_DB: ${NOTIFICATION_DB:-jobbeacon_notification}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -90,7 +91,7 @@ services:
   discovery:
     image: ${DISCOVERY_IMAGE:-jobbeacon/discovery:latest}
     build:
-      context: ../Jobbeacon-discovery
+      context: ../service-discovery
       dockerfile: Dockerfile
     logging:
       driver: json-file
@@ -148,6 +149,9 @@ services:
       CATEGORY_CLASSIFICATION_MIN_MARGIN: ${CATEGORY_CLASSIFICATION_MIN_MARGIN:-0.03}
       LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-change_this_internal_token}
+      # Resend user.upserted for every user at startup; turn on once after jobbeacon-notification is up.
+      USER_CONTACT_BACKFILL_ON_STARTUP: ${USER_CONTACT_BACKFILL_ON_STARTUP:-false}
+      EVENTS_EXCHANGE: ${EVENTS_EXCHANGE:-jobbeacon.events}
       EUREKA_URL: ${EUREKA_URL:-http://discovery:8761/eureka/}
       TZ: Asia/Ho_Chi_Minh
       JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Ho_Chi_Minh"
@@ -192,7 +196,7 @@ services:
     environment:
       PROFILE_ACTIVE: ${PROFILE_ACTIVE:-prod}
       SERVER_PORT: 8088
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:?FIREBASE_PROJECT_ID is required}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-your_project_id}
       BACKEND_URL: http://backend:8080
       RCM_URL: http://recommendation:8083
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
@@ -416,6 +420,98 @@ services:
       timeout: 5s
       retries: 12
       start_period: 40s
+    restart: unless-stopped
+    networks:
+      - jobbeacon
+
+  notification:
+    image: ${NOTIFICATION_IMAGE:-jobbeacon/notification:latest}
+    build:
+      context: ../Jobbeacon-notification
+      dockerfile: Dockerfile
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    environment:
+      PROFILE_ACTIVE: ${PROFILE_ACTIVE:-prod}
+      PORT: 8084
+      DB_URL: jdbc:postgresql://postgres:5432/${NOTIFICATION_DB:-jobbeacon_notification}
+      DB_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-guest}
+      # Mailpit by default; point these at a real SMTP server (with auth/STARTTLS) to send real email.
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-JobBeacon <no-reply@jobbeacon.local>}
+      # Base URL of the web app: every link in emails starts with it (buttons, /jobs/<id>).
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3000}
+      EUREKA_URL: ${EUREKA_URL:-http://discovery:8761/eureka/}
+      EUREKA_ENABLED: ${NOTIFICATION_EUREKA_ENABLED:-true}
+      LIQUIBASE_ENABLED: ${NOTIFICATION_LIQUIBASE_ENABLED:-true}
+      # RabbitMQ topology: exchange shared with the producers, this service's queue and dead letters.
+      EVENTS_EXCHANGE: ${EVENTS_EXCHANGE:-jobbeacon.events}
+      EVENTS_QUEUE: ${NOTIFICATION_EVENTS_QUEUE:-notification.events}
+      EVENTS_DLX: ${NOTIFICATION_EVENTS_DLX:-notification.dlx}
+      EVENTS_DLQ: ${NOTIFICATION_EVENTS_DLQ:-notification.dlq}
+      # Attempts per event (first try included) before it goes to the DLQ.
+      EVENT_MAX_ATTEMPTS: ${NOTIFICATION_EVENT_MAX_ATTEMPTS:-3}
+      # Email delivery worker: polling, batch, retries with backoff (ISO-8601 durations).
+      DELIVERY_ENABLED: ${DELIVERY_ENABLED:-true}
+      DELIVERY_POLL_INTERVAL: ${DELIVERY_POLL_INTERVAL:-PT5S}
+      DELIVERY_BATCH_SIZE: ${DELIVERY_BATCH_SIZE:-50}
+      DELIVERY_MAX_ATTEMPTS: ${DELIVERY_MAX_ATTEMPTS:-6}
+      DELIVERY_LEASE: ${DELIVERY_LEASE:-PT5M}
+      DELIVERY_INITIAL_BACKOFF: ${DELIVERY_INITIAL_BACKOFF:-PT30S}
+      DELIVERY_MAX_BACKOFF: ${DELIVERY_MAX_BACKOFF:-PT1H}
+      # SSE: connection lifetime (the FE reconnects) and heartbeat; keep the lifetime below any proxy limit.
+      SSE_EMITTER_TIMEOUT: ${SSE_EMITTER_TIMEOUT:-PT30M}
+      SSE_HEARTBEAT_INTERVAL: ${SSE_HEARTBEAT_INTERVAL:-PT25S}
+      TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Ho_Chi_Minh"
+    ports:
+      - "${NOTIFICATION_PORT:-8084}:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # Started, not healthy: SMTP being down only delays emails, the delivery worker retries.
+      mailpit:
+        condition: service_started
+      discovery:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8084'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+    networks:
+      - jobbeacon
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    environment:
+      MP_MAX_MESSAGES: 5000
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      # SMTP stays inside the network; only the web UI is published to read the captured emails.
+      - "${MAILPIT_UI_PORT:-8025}:8025"
     restart: unless-stopped
     networks:
       - jobbeacon
