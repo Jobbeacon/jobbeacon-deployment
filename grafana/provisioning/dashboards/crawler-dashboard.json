@@ -1236,7 +1236,7 @@
     },
     {
       "type": "logs",
-      "title": "Log WARN / ERROR",
+      "title": "Log",
       "gridPos": {
         "h": 14,
         "w": 24,
@@ -1253,7 +1253,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service=\"crawler\"} |~ \" (ERROR|WARN) +\\\\[\"",
+          "expr": "{service=\"crawler\"} |~ \" (${level:regex}) +\\\\[\" |~ \"(?i)$search\"",
           "refId": "A"
         }
       ],
@@ -1270,7 +1270,8 @@
         "enableLogDetails": true,
         "sortOrder": "Descending",
         "dedupStrategy": "none"
-      }
+      },
+      "description": "Lọc theo mức log và từ khoá ở thanh biến phía trên."
     }
   ],
   "refresh": "10s",
@@ -1307,6 +1308,57 @@
           ]
         },
         "sort": 1
+      },
+      {
+        "name": "level",
+        "label": "Mức log",
+        "type": "custom",
+        "query": "ERROR,WARN,INFO,DEBUG",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "ERROR|WARN|INFO|DEBUG|TRACE",
+        "current": {
+          "text": [
+            "ERROR",
+            "WARN"
+          ],
+          "value": [
+            "ERROR",
+            "WARN"
+          ]
+        },
+        "options": [
+          {
+            "text": "ERROR",
+            "value": "ERROR",
+            "selected": true
+          },
+          {
+            "text": "WARN",
+            "value": "WARN",
+            "selected": true
+          },
+          {
+            "text": "INFO",
+            "value": "INFO",
+            "selected": false
+          },
+          {
+            "text": "DEBUG",
+            "value": "DEBUG",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "search",
+        "label": "Tìm trong log",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
       }
     ]
   },
