@@ -10,6 +10,8 @@ services:
         max-size: "10m"
         max-file: "5"
     environment:
+      # The Loki log appender is only on under the prod profile (logback-spring.xml).
+      PROFILE_ACTIVE: ${PROFILE_ACTIVE:-prod}
       PORT: 8761
       EUREKA_HOSTNAME: discovery
       LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}

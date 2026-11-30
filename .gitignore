@@ -73,3 +73,6 @@ firebase-service-account.json
 # Large data files mounted into containers (data/README.md says where to get them)
 data/*
 !data/README.md
+
+# Last commit applied on the VM (written by the deploy workflow)
+.deployed-rev

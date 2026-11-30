@@ -33,13 +33,21 @@ jobs:
         run: |
           ssh "$VM_USER@$VM_HOST" 'set -e
             cd /opt/jobbeacon/jobbeacon-deployment
-            before=$(git rev-parse HEAD)
             git pull --ff-only
-            changed=$(git diff --name-only "$before" HEAD)
+            # Compare with the last commit applied successfully (.deployed-rev, written at the end), not with the
+            # previous pull: a run that pulled and then failed must still restart what changed when it is re-run.
+            applied=$(cat .deployed-rev 2>/dev/null || true)
+            if [ -n "$applied" ] && git cat-file -e "$applied^{commit}" 2>/dev/null; then
+              changed=$(git diff --name-only "$applied" HEAD)
+            else
+              echo "No known deployed revision: restarting every service with mounted config"
+              changed=$(printf "%s/\n" prometheus loki grafana redis)
+            fi
             docker compose up -d --no-build --wait --wait-timeout 600
             for service in prometheus loki grafana redis; do
               if printf "%s\n" "$changed" | grep -q "^$service/"; then
                 echo "Restarting $service: its mounted config changed"
                 docker compose restart "$service"
               fi
-            done'
+            done
+            git rev-parse HEAD > .deployed-rev'

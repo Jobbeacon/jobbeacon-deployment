@@ -1,0 +1,42 @@
+name: diagnose
+
+# Read-only health report of the VM, run by hand (Actions → diagnose → Run workflow): containers, what is registered
+# in Eureka, what Prometheus scrapes, and the notification service's Eureka log lines. Changes nothing.
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH
+        env:
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
+
+      - name: Report
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+        run: |
+          ssh "$VM_USER@$VM_HOST" '
+            cd /opt/jobbeacon/jobbeacon-deployment
+            port() { v=$(grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2); echo "${v:-$2}"; }
+            echo "== Deployed revision: $(cat .deployed-rev 2>/dev/null || echo unknown), checkout: $(git rev-parse --short HEAD)"
+            echo "== Containers"
+            docker compose ps --format "table {{.Service}}\t{{.Status}}"
+            echo "== Registered in Eureka"
+            curl -s -H "Accept: application/json" "http://127.0.0.1:$(port DISCOVERY_PORT 8761)/eureka/apps" \
+              | grep -oE "\"app\":\"[^\"]+\"|\"status\":\"[A-Z_]+\"" | paste - - | sort | uniq -c
+            echo "== Prometheus targets (job health lastError)"
+            curl -s "http://127.0.0.1:$(port PROMETHEUS_PORT 9090)/api/v1/targets?state=active" \
+              | grep -oE "\"job\":\"[^\"]+\"|\"health\":\"[a-z]+\"|\"lastError\":\"[^\"]*\"" | paste - - - | sort -u
+            echo "== notification: Eureka / registration log lines"
+            docker compose logs --no-color --tail 2000 notification 2>&1 \
+              | grep -iE "eureka|DiscoveryClient|registration|registered" | tail -25
+          '
