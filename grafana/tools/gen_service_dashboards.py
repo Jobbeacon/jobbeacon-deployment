@@ -322,30 +322,32 @@ def build(service, prof):
         r'| regexp " ERROR \\[[^\\]]*\\] (?P<logger>\\S+)" [$__range])))',
         "{{logger}}", ds=LOKI, queryType="instant")], "short", "Từ Loki, trong khoảng thời gian đang xem.",
         options=BAR, field={"decimals": 0, "thresholds": thresholds(("orange", None), ("red", 50))}, ds=LOKI)
-    if prof.get("overview", True):
-        b.panel("logs", "Log", 24, 14, [tgt(
-            f'{{service="{service}"}} |~ " (${{level:regex}}) +\\\\[" |~ "(?i)$search"', ds=LOKI)],
-            desc="Lọc theo mức log và từ khoá ở thanh biến phía trên.", options=LOGS, ds=LOKI)
-    else:
-        b.panel("logs", "Log WARN / ERROR", 24, 14, [tgt(
-            f'{{service="{service}"}} |~ " (ERROR|WARN) +\\\\["', ds=LOKI)], options=LOGS, ds=LOKI)
+    # Mọi dashboard (kể cả Crawler) có biến "Mức log" và "Tìm trong log" (LOG_VARIABLES).
+    b.panel("logs", "Log", 24, 14, [tgt(
+        f'{{service="{service}"}} |~ " (${{level:regex}}) +\\\\[" |~ "(?i)$search"', ds=LOKI)],
+        desc="Lọc theo mức log và từ khoá ở thanh biến phía trên.", options=LOGS, ds=LOKI)
     b.newline()
     return b
+
+
+def log_variables():
+    """Biến lọc log dùng chung: mức log (mặc định ERROR + WARN) và từ khoá."""
+    return [
+        {"name": "level", "label": "Mức log", "type": "custom", "query": "ERROR,WARN,INFO,DEBUG",
+         "multi": True, "includeAll": True, "allValue": "ERROR|WARN|INFO|DEBUG|TRACE",
+         "current": {"text": ["ERROR", "WARN"], "value": ["ERROR", "WARN"]},
+         "options": [{"text": v, "value": v, "selected": v in ("ERROR", "WARN")}
+                     for v in ["ERROR", "WARN", "INFO", "DEBUG"]]},
+        {"name": "search", "label": "Tìm trong log", "type": "textbox", "query": "",
+         "current": {"text": "", "value": ""}},
+    ]
 
 
 def dashboard(service, prof, b):
     return {
         "annotations": {"list": []}, "editable": True, "fiscalYearStartMonth": 0, "graphTooltip": 1, "id": None,
         "links": [], "refresh": "30s", "schemaVersion": 39, "tags": ["service", service],
-        "templating": {"list": [
-            {"name": "level", "label": "Mức log", "type": "custom", "query": "ERROR,WARN,INFO,DEBUG",
-             "multi": True, "includeAll": True, "allValue": "ERROR|WARN|INFO|DEBUG|TRACE",
-             "current": {"text": ["ERROR", "WARN"], "value": ["ERROR", "WARN"]},
-             "options": [{"text": v, "value": v, "selected": v in ("ERROR", "WARN")}
-                         for v in ["ERROR", "WARN", "INFO", "DEBUG"]]},
-            {"name": "search", "label": "Tìm trong log", "type": "textbox", "query": "",
-             "current": {"text": "", "value": ""}},
-        ]},
+        "templating": {"list": log_variables()},
         "time": {"from": "now-3h", "to": "now"}, "timezone": "", "title": prof["title"],
         "uid": f"{service}-detail", "version": 1, "panels": b.panels,
     }
@@ -364,6 +366,9 @@ def append_to_crawler(b):
     for p in b.panels:
         p["gridPos"]["y"] += start
     dash["panels"] = keep + b.panels
+    # Thêm biến lọc log (giữ biến nghiệp vụ sẵn có như "domain").
+    variables = [v for v in dash.get("templating", {}).get("list", []) if v.get("name") not in {"level", "search"}]
+    dash["templating"] = {"list": variables + log_variables()}
     path.write_text(json.dumps(dash, ensure_ascii=False, indent=2) + "\n")
 
 
