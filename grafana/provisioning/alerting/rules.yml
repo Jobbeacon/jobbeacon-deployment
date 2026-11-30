@@ -1,0 +1,155 @@
+# Alert rules. labels.severity: critical | warning (the email and the admin site colour by it).
+# annotations.summary is the notification title, annotations.description its body.
+# Log rules match the logback pattern "%d %-5level [%thread] ...", so " ERROR [" is an ERROR line (level is not a
+# Loki label). Logs reach Loki only from services running with the "prod" profile.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: jobbeacon
+    folder: JobBeacon
+    interval: 1m
+    rules:
+      - uid: jobbeacon-service-down
+        title: Service down
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ .Labels.job }} không phản hồi"
+          description: "Prometheus không lấy được metrics của {{ .Labels.job }} ({{ .Labels.instance }}) hơn 2 phút: service đã dừng hoặc treo."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: up{job=~"backend|gateway|discovery|recommendation|sync|crawler|notification"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+
+      - uid: jobbeacon-error-logs
+        title: Log lỗi tăng cao
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ .Labels.service }}: {{ .Values.A.Value }} log ERROR trong 5 phút"
+          description: "Service {{ .Labels.service }} ghi {{ .Values.A.Value }} dòng log ERROR trong 5 phút gần nhất (ngưỡng 5). Xem panel \"Log trực tiếp\" trên dashboard Hệ thống."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: sum by (service) (count_over_time({service=~".+"} |= " ERROR [" [5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+
+      - uid: jobbeacon-http-5xx
+        title: Tỉ lệ lỗi 5xx cao
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ .Labels.job }}: {{ printf \"%.1f\" .Values.A.Value }}% request lỗi 5xx"
+          description: "Hơn 5% request tới {{ .Labels.job }} trả lỗi 5xx trong 5 phút liên tục (có ít nhất 0.1 request/giây)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                100 * sum by (job) (rate(http_server_requests_seconds_count{job=~"backend|gateway", status=~"5.."}[5m]))
+                / (sum by (job) (rate(http_server_requests_seconds_count{job=~"backend|gateway"}[5m])) > 0.1)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [5] }
+
+      - uid: jobbeacon-crawler-errors
+        title: Crawler lỗi nhiều
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "Crawler: {{ printf \"%.0f\" .Values.A.Value }}% lượt crawl bị lỗi"
+          description: "Hơn 30% lượt crawl lỗi trong 10 phút liên tục. Xem dashboard Crawler, panel \"Errors/min theo domain và loại\"."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                100 * sum(rate(crawler_errors_total{job="crawler"}[5m]))
+                / clamp_min(sum(rate(crawler_urls_crawled_total{job="crawler"}[5m])) + sum(rate(crawler_errors_total{job="crawler"}[5m])), 1e-9)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+
+      - uid: jobbeacon-disk-low
+        title: Ổ đĩa sắp đầy
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ổ đĩa máy chủ chỉ còn {{ printf \"%.1f\" .Values.A.Value }}% trống"
+          description: "Phân vùng / còn dưới 10% dung lượng trống. Dọn log, image Docker cũ hoặc mở rộng ổ đĩa."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: 100 * node_filesystem_avail_bytes{job="node", mountpoint="/"} / node_filesystem_size_bytes{job="node", mountpoint="/"}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [10] }

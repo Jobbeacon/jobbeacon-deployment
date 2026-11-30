@@ -324,6 +324,9 @@ services:
         max-file: "5"
     environment:
       PROFILE_ACTIVE: ${PROFILE_ACTIVE:-prod}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+      # Admin alerts store the alerting service's log lines read from here.
+      LOKI_QUERY_URL: ${LOKI_QUERY_URL:-http://loki:3100}
       PORT: 8084
       DB_URL: jdbc:postgresql://postgres:5432/${NOTIFICATION_DB:-jobbeacon_notification}
       DB_USERNAME: ${POSTGRES_USER:-postgres}
@@ -349,6 +352,9 @@ services:
       MAIL_FROM: ${MAIL_FROM:-JobBeacon <no-reply@jobbeacon.local>}
       # Every link in emails starts with this: set the public domain of the web app when deployed.
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3000}
+      # System alerts from Grafana: admin-site link in the email, and the token Grafana's webhook must send.
+      ADMIN_FRONTEND_BASE_URL: ${ADMIN_FRONTEND_BASE_URL:-http://localhost:3002}
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?ALERT_WEBHOOK_TOKEN is required}
       # Email delivery worker (ISO-8601 durations).
       DELIVERY_ENABLED: ${DELIVERY_ENABLED:-true}
       DELIVERY_POLL_INTERVAL: ${DELIVERY_POLL_INTERVAL:-PT5S}

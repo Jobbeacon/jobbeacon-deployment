@@ -1,0 +1,18 @@
+# Where Grafana sends alerts: one webhook to the notification service, which turns each alert into an
+# ADMIN_ALERT for every active admin — an email plus an in-app notification pushed live to the admin site.
+# $ALERT_WEBHOOK_URL / $ALERT_WEBHOOK_TOKEN come from the grafana container's environment (compose.observability.yml);
+# the token must match the notification service's ALERT_WEBHOOK_TOKEN.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: jobbeacon-admins
+    receivers:
+      - uid: jobbeacon-admins-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: $ALERT_WEBHOOK_URL
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: $ALERT_WEBHOOK_TOKEN
