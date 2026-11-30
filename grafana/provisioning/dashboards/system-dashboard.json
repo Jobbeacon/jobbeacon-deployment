@@ -16,7 +16,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "up{job=~\"backend|gateway|discovery|recommendation|sync|crawler\"}",
+          "expr": "up{job=~\"backend|gateway|discovery|recommendation|sync|crawler|notification\"}",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -162,7 +162,7 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (job) (jvm_memory_used_bytes{area=\"heap\",job=~\"backend|gateway|discovery|recommendation|sync\"})",
+          "expr": "sum by (job) (jvm_memory_used_bytes{area=\"heap\",job=~\"backend|gateway|discovery|recommendation|sync|notification\"})",
           "legendFormat": "{{job}}",
           "refId": "A"
         }

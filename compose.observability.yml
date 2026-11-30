@@ -83,6 +83,10 @@ services:
       GF_SECURITY_ALLOW_EMBEDDING: ${GRAFANA_ALLOW_EMBEDDING:-true}
       GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS_ENABLED:-true}
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Alerting (grafana/provisioning/alerting): alerts go to the notification service, which emails every active
+      # admin and shows them live on the admin site. The token must equal the notification service's.
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://notification:8084/jobbeacon-notification/internal/v1/alerts/grafana}
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?ALERT_WEBHOOK_TOKEN is required}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

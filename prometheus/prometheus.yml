@@ -35,3 +35,8 @@ scrape_configs:
     metrics_path: /jobbeacon-sync/actuator/prometheus
     static_configs:
       - targets: ["sync:8081"]
+
+  - job_name: notification
+    metrics_path: /jobbeacon-notification/actuator/prometheus
+    static_configs:
+      - targets: ["notification:8084"]

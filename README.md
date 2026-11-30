@@ -141,6 +141,8 @@ Sửa các dòng sau (các dòng có đánh dấu `[VM]` trong file):
 | `CORS_ORIGINS`, `VITE_API_BASE_URL` | `http://<IP tĩnh>` (hoặc `https://<domain>`) |
 | `FIREBASE_PROJECT_ID`, `VITE_FIREBASE_*` | lấy từ Firebase Console → Project settings |
 | `GEMINI_API_KEY` | key thật |
+| `ALERT_WEBHOOK_TOKEN` | chuỗi ngẫu nhiên (`openssl rand -hex 32`), Grafana và notification dùng chung |
+| `ADMIN_FRONTEND_BASE_URL` | URL trang admin (link trong email cảnh báo) |
 | `POSTGRES_PASSWORD`, `RABBITMQ_PASS`, `NEO4J_PASSWORD`, `GRAFANA_ADMIN_PASSWORD` | mật khẩu mạnh, khác giá trị mặc định |
 | `ELASTICSEARCH_HEAP` | `1g` |
 
@@ -199,6 +201,20 @@ ssh -i jobbeacon-ci -L 3001:localhost:3001 -L 15672:localhost:15672 -L 8761:loca
 ```
 
 Docker bỏ qua `ufw`, nên hãy dùng firewall của GCP, đừng dựa vào `ufw` để chặn cổng của container.
+
+### Cảnh báo hệ thống
+
+Grafana Alerting được provision sẵn trong `grafana/provisioning/alerting/` (sửa file rồi restart Grafana, không sửa trên UI):
+
+| Quy tắc | Điều kiện | Mức |
+|---|---|---|
+| Service down | `up == 0` quá 2 phút | critical |
+| Log lỗi tăng cao | > 5 dòng ` ERROR [` trong 5 phút (Loki, service chạy profile `prod`) | warning |
+| Tỉ lệ lỗi 5xx cao | > 5% request 5xx của backend/gateway trong 5 phút | warning |
+| Crawler lỗi nhiều | > 30% lượt crawl lỗi trong 10 phút | warning |
+| Ổ đĩa sắp đầy | `/` còn < 10% trống trong 10 phút | critical |
+
+Contact point duy nhất là webhook tới notification (`ALERT_WEBHOOK_URL`, bearer `ALERT_WEBHOOK_TOKEN`). Notification gửi email cho mọi admin đang hoạt động và hiện cảnh báo realtime ở chuông trên trang admin. Grafana gom theo `alertname` + `service`, nhắc lại mỗi 4 giờ (notification bỏ trùng), và gửi thêm một lần khi sự cố được khôi phục.
 
 ## Vận hành
 
