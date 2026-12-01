@@ -179,6 +179,11 @@ services:
     mem_limit: ${CRAWLER_MEM_LIMIT:-3g}
     # Chromium keeps its renderer buffers in /dev/shm; Docker's 64MB default makes tabs crash under load.
     shm_size: ${CRAWLER_SHM_SIZE:-512m}
+    # A tiny init (tini) as PID 1 reaps Chromium's child processes. Without it they are orphaned to the JVM, which
+    # never reaps them: every browser restart (after a timeout or a bad proxy) leaves zombies until the container
+    # hits its process limit and nothing can fork, not even the healthcheck ("Cannot fork"). Playwright's Docker
+    # docs ask for --init for this reason.
+    init: true
     depends_on:
       postgres:
         condition: service_healthy
