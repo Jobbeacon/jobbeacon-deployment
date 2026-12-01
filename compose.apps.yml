@@ -2,7 +2,7 @@ services:
   discovery:
     image: ${DISCOVERY_IMAGE:-jobbeacon/discovery:latest}
     build:
-      context: ../Jobbeacon-discovery
+      context: ../service-discovery
       dockerfile: Dockerfile
     logging:
       driver: json-file
