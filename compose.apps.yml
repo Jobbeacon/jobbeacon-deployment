@@ -281,6 +281,13 @@ services:
       RECOMMENDATION_GRAPH_WEIGHT: ${RECOMMENDATION_GRAPH_WEIGHT:-1.0}
       RECOMMENDATION_TITLE_WEIGHT: ${RECOMMENDATION_TITLE_WEIGHT:-2.0}
       RECOMMENDATION_SEMANTIC_WEIGHT: ${RECOMMENDATION_SEMANTIC_WEIGHT:-2.0}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-guest}
+      JOB_MATCH_DIGEST_ENABLED: ${JOB_MATCH_DIGEST_ENABLED:-true}
+      JOB_MATCH_DIGEST_CRON: ${JOB_MATCH_DIGEST_CRON:-0 0 8 * * *}
+      JOB_MATCH_DIGEST_JOBS: ${JOB_MATCH_DIGEST_JOBS:-10}
       LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
       TZ: Asia/Ho_Chi_Minh
       JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Ho_Chi_Minh ${RECOMMENDATION_JAVA_OPTS:-}"
@@ -294,6 +301,8 @@ services:
         condition: service_started
       neo4j:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
       discovery:
         condition: service_healthy
     healthcheck:
