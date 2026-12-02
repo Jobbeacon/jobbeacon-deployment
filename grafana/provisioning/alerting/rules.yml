@@ -106,7 +106,8 @@ groups:
           severity: warning
         annotations:
           summary: "Crawler: {{ printf \"%.0f\" .Values.A.Value }}% lượt crawl bị lỗi"
-          description: "Hơn 30% lượt crawl lỗi trong 10 phút liên tục. Xem dashboard Crawler, panel \"Errors/min theo domain và loại\"."
+          # HTTP 429 (type="rate_limited": the site throttles us) is expected and left out, so it cannot trip this alert.
+          description: "Hơn 30% lượt crawl lỗi (không tính HTTP 429) trong 10 phút liên tục. Xem dashboard Crawler, panel \"Errors/min theo domain và loại\"."
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
@@ -115,8 +116,8 @@ groups:
               refId: A
               instant: true
               expr: >-
-                100 * sum(rate(crawler_errors_total{job="crawler"}[5m]))
-                / clamp_min(sum(rate(crawler_urls_crawled_total{job="crawler"}[5m])) + sum(rate(crawler_errors_total{job="crawler"}[5m])), 1e-9)
+                100 * sum(rate(crawler_errors_total{job="crawler", type!="rate_limited"}[5m]))
+                / clamp_min(sum(rate(crawler_urls_crawled_total{job="crawler"}[5m])) + sum(rate(crawler_errors_total{job="crawler", type!="rate_limited"}[5m])), 1e-9)
           - refId: C
             datasourceUid: __expr__
             model:
