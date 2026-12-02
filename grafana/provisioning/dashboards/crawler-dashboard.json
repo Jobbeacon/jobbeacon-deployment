@@ -198,7 +198,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum(rate(crawler_errors_total{job=\"crawler\"}[5m])) / clamp_min(sum(rate(crawler_urls_crawled_total{job=\"crawler\"}[5m])) + sum(rate(crawler_errors_total{job=\"crawler\"}[5m])), 1e-9)",
+          "expr": "100 * sum(rate(crawler_errors_total{job=\"crawler\", type!=\"rate_limited\"}[5m])) / clamp_min(sum(rate(crawler_urls_crawled_total{job=\"crawler\"}[5m])) + sum(rate(crawler_errors_total{job=\"crawler\", type!=\"rate_limited\"}[5m])), 1e-9)",
           "refId": "A"
         }
       ],
